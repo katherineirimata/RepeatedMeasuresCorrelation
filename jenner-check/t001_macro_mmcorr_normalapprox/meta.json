@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_macro_mmcorr_normalapprox",
+  "source_file": "2424-2018 Code (Updated Mar 2019).sas",
+  "source_blob_sha": "0dcab1972d75a107d06ec87a29e7273651ba7912",
+  "source_commit": "86f8d1b56ade41cc4d573da493fe5deb95222471",
+  "notes": "%MMCorr_NormalApprox macro definition unchanged; caller added with a 15-subject x 3-visit simulated dataset (x, y) so the PROC MIXED + PROC IML delta-method steps run"
+}

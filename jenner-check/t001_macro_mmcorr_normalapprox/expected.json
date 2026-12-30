@@ -1,0 +1,21 @@
+{
+  "_captured_at": "2026-12-30T06:59:09.574618Z",
+  "_captured_run_id": "r_d52cfc137a2542dd962c1e5bdd43a941",
+  "status": "ok",
+  "exit_code": 1,
+  "log_contains": [
+    "NOTE: The data set WORK.RM_LONG has 90 observations and 4 variables.",
+    "NOTE: Convergence criteria met.",
+    "NOTE: PROCEDURE IML used (Total process time):"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": [
+      "The array VAR has the same name as a function. Parenthesized references to VAR are array references, not function references, for the rest of the DATA step."
+    ]
+  }
+}

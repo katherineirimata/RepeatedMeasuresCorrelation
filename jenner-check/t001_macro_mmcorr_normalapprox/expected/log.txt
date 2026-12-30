@@ -1,0 +1,129 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /**MACRO CODE**/
+5          %macro MMCorr_NormalApprox(data=,ID=,rep=,var1=,var2=);
+6          /*Convert to long format*/
+7          data &data._long (drop=&var1. &var2. i); *univariate format;
+8          	set &data. (keep=&ID. &rep. &var1. &var2.);
+9
+10         	array var[2] &var1. &var2.;
+11         	do i = 1 to 2;
+12         		Vtype = i;
+13          		Response = var[i];
+14         		output;
+15         	end;
+16         run;
+17
+18         /*Fit Hamlett (2004) mixed model*/
+19         proc mixed data=&data._long method=ml covtest asycov asycorr;
+20         	class &ID. vtype &rep.;
+21         	model response = vtype / solution ddfm=kr;
+22         	random vtype / type=un subject=&ID. v vcorr;
+23         	repeated vtype / type=un subject=&rep.(&ID.);
+24         	ods output VCorr=VCorr ConvergenceStatus=CS asycorr=asycorr asycov=asycov CovParms=CovParms;
+25         run;
+26
+27         /*Use delta method to find SE(rho) and calculate CI and p-value based on normality*/
+28         proc iml;
+29         	use Covparms;
+30         	read all var {Estimate} into Cov_estimate;
+31         	close Covparms;
+32
+33         	use Asycov;
+34         	read all var {CovP1 CovP2 CovP3 CovP4 CovP5 CovP6} into asycov;
+35         	close Asycov;
+36
+37         	a = Cov_estimate[1];
+38         	b = Cov_estimate[2];
+39         	c = Cov_estimate[3];
+40         	g = Cov_estimate[4];
+41         	h = Cov_estimate[5];
+42         	i = Cov_estimate[6];
+43
+44         	rhohat = (b+h)/sqrt((a+g)*(c+i));
+45
+46         	df_da = -0.5*((b+h)*(c+i))/sqrt(((a+g)*(c+i))**3);
+47         	df_db = 1/sqrt((a+g)*(c+i));
+48         	df_dc = -0.5*(b+h)*(a+g)/sqrt(((a+g)*(c+i))**3);
+49         	df_dg = -0.5*(b+h)*(c+i)/sqrt(((a+g)*(c+i))**3);
+50         	df_dh = 1/sqrt((a+g)*(c+i));
+51         	df_di = -0.5*(b+h)*(a+g)/sqrt(((a+g)*(c+i))**3);
+52
+53         	create partialderiv var {df_da df_db df_dc df_dg df_dh df_di};
+54         	append;
+55         	close partialderiv;
+56
+57         	use partialderiv;
+58         	read all var {df_da df_db df_dc df_dg df_dh df_di} into partialderiv;
+59         	close partialderiv;
+60
+61         	Sigma = asycov;
+62
+63         	rho_var = partialderiv*Sigma*t(partialderiv);
+64         	rho_SE = sqrt(rho_var);
+65
+66         	l95=rhohat-1.96*rho_SE;
+67         	u95=rhohat+1.96*rho_SE;
+68         	p = (1-cdf("normal",abs(rhohat),0,rho_SE))*2;
+69
+70         	NormalApproxOutput = j(1,5,.);
+71         	NormalApproxOutput[,1]=rhohat;
+72         	NormalApproxOutput[,2]=rho_SE;
+73         	NormalApproxOutput[,3]=l95;
+74         	NormalApproxOutput[,4]=u95;
+75         	NormalApproxOutput[,5]=p;
+76         	Outtitle={'Estimate'  'Std Error'  '95% CI Lower Bound'  '95% CI Upper Bound' 'Pvalue'};
+77         	Varnames=t("&var1. and &var2.");
+78
+79         	PRINT NormalApproxOutput[colname=Outtitle rowname=Varnames];
+80
+81         quit;
+82         %mend MMCorr_NormalApprox;
+83
+84         data rm;
+85          call streaminit(7);
+86          do id=1 to 15;
+87           u=rand('normal');
+88           do visit=1 to 3;
+89            x=u+rand('normal');
+90            y=0.6*u+rand('normal');
+91            output;
+92           end;
+93          end;
+94         run;
+
+NOTE: The data set WORK.RM has 45 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+95         %MMCorr_NormalApprox(data=rm,ID=id,rep=visit,var1=x,var2=y);
+WARNING: The array VAR has the same name as a function. Parenthesized references to VAR are array references, not function references, for the rest of the DATA step.
+
+NOTE: There were 45 observations read from the data set WORK.RM.
+NOTE: The data set WORK.RM_LONG has 90 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Convergence criteria met.
+NOTE: The data set WORK.COVPARMS has 6 observations and 6 variables.
+NOTE: The data set WORK.VCORR has 6 observations and 8 variables.
+NOTE: The data set WORK.ASYCORR has 6 observations and 9 variables.
+NOTE: The data set WORK.ASYCOV has 6 observations and 9 variables.
+NOTE: The data set WORK.CS has 1 observations and 4 variables.
+NOTE: PROCEDURE MIXED used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+
+NOTE: PROCEDURE IML used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
